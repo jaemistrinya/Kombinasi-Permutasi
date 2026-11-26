@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Permutasi atau Kombinasi?</title>
+<style>
+:root{--bg:#17262b;--panel:#21363d;--ink:#eef2f3;--muted:#a8bcc2;--gold:#e8a838;--teal:#4cc3b0;--ok:#5fae7e;--bad:#e0584f}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:system-ui,Segoe UI,Arial,sans-serif;display:flex;justify-content:center;padding:16px;user-select:none;-webkit-user-select:none}
+main{width:100%;max-width:600px}
+h1{font-family:Georgia,serif;font-size:1.5rem;margin:4px 0 2px}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 14px}
+.tip{background:var(--panel);border-left:4px solid var(--gold);padding:10px 12px;border-radius:6px;font-size:.92rem;line-height:1.45;margin-bottom:14px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:600}
+.lives span{display:inline-block;width:16px;height:16px;background:var(--gold);transform:rotate(45deg);margin-right:8px;border-radius:2px}
+.lives span.off{background:#3d5560}
+.bar{height:10px;background:#3d5560;border-radius:6px;overflow:hidden;margin-bottom:14px}
+#fill{height:100%;width:100%;background:var(--gold)}
+#card{background:#2c4a53;border:2px solid #4b7480;color:#fff;padding:16px 18px;border-radius:12px;font-size:1.02rem;line-height:1.5;cursor:grab;touch-action:none;box-shadow:0 6px 0 #1b3138}
+#card.drag{cursor:grabbing;position:relative;z-index:5;box-shadow:0 10px 20px #0008}
+.hint{color:var(--muted);font-size:.82rem;text-align:center;margin:6px 0 0}
+.bins{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.bin{background:var(--panel);border:2px dashed #4b7480;border-radius:10px;padding:14px 12px;min-height:96px;cursor:pointer}
+.bin.over{background:#2c4a53}
+.bin[data-k=permutasi].over,.bin[data-k=permutasi]:focus-visible{border-color:var(--gold)}
+.bin[data-k=kombinasi].over,.bin[data-k=kombinasi]:focus-visible{border-color:var(--teal)}
+.bin b{display:block;font-family:Georgia,serif;font-size:1.15rem;margin-bottom:4px}
+.bin[data-k=permutasi] b{color:var(--gold)}.bin[data-k=kombinasi] b{color:var(--teal)}
+.bin small{color:var(--muted);line-height:1.35;display:block}
+#fb{min-height:56px;margin-top:12px;padding:10px 12px;border-radius:8px;font-size:.92rem;line-height:1.45}
+#fb.ok{background:#1d4a38}#fb.bad{background:#59262a}
+button{background:var(--gold);color:#17262b;border:0;border-radius:8px;padding:12px 22px;font-weight:700;font-size:1rem;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.center{text-align:center;padding:20px 0}
+.big{font-family:Georgia,serif;font-size:3rem;color:var(--gold);margin:8px 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Permutasi atau Kombinasi?</h1>
+  <p class="sub">Baca ceritanya, lalu seret kartu ke jawaban yang tepat.</p>
+  <div class="tip"><b>Tes cepat:</b> bayangkan dua orang (atau benda) saling bertukar posisi. Kalau hasilnya jadi <b>berbeda</b>, itu permutasi. Kalau hasilnya <b>sama saja</b>, itu kombinasi.</div>
+  <div id="game" hidden>
+    <div class="top"><div>Skor: <span id="score">0</span></div><div id="no"></div><div class="lives" id="lives"></div></div>
+    <div class="bar"><div id="fill"></div></div>
+    <div id="card"></div>
+    <p class="hint">Seret kartu ke salah satu kotak di bawah (atau ketuk kotaknya)</p>
+    <div class="bins" id="bins"></div>
+    <div id="fb" aria-live="polite"></div>
+  </div>
+  <div id="menu" class="center">
+    <p>10 soal cerita. 40 detik tiap soal. Kamu punya 3 nyawa.</p>
+    <button id="go">Mulai</button>
+  </div>
+</main>
+<script>
+/* ===== BAGIAN YANG BOLEH KAMU UBAH ===== */
+// Format: ["Soal cerita", "permutasi" atau "kombinasi", "Penjelasan"]
+const SOAL = [
+  ["Di kelas 8A ada 10 siswa yang mau mencalonkan diri. Wali kelas akan memilih satu ketua, satu wakil ketua, dan satu bendahara dari 10 siswa itu. Berapa banyak susunan pengurus yang mungkin?",
+   "permutasi", "Jabatannya berbeda. Andi ketua dan Budi wakil tidak sama dengan Budi ketua dan Andi wakil. Urutan penting. 10P3 = 10×9×8 = 720."],
+  ["Sekolah akan mengirim 3 siswa dari 10 siswa terbaik untuk ikut lomba cerdas cermat. Ketiganya mendapat tugas yang sama sebagai satu tim. Berapa banyak tim yang bisa dibentuk?",
+   "kombinasi", "Anggota tim setara. Tim Andi, Budi, Citra sama saja dengan tim Citra, Budi, Andi. Urutan tidak penting. 10C3 = 120."],
+  ["Sandi sebuah loker terdiri dari 4 angka berbeda yang diambil dari angka 1 sampai 9. Sandi 1234 berbeda dengan sandi 4321. Berapa banyak sandi yang mungkin dibuat?",
+   "permutasi", "Angka yang sama dengan susunan berbeda menghasilkan sandi berbeda. Urutan penting. 9P4 = 9×8×7×6 = 3.024."],
+  ["Ibu pergi ke pasar dan ingin membuat rujak dari 3 jenis buah yang dipilih dari 6 jenis buah yang tersedia. Jenis buah apa saja yang dipilih menentukan rasa rujaknya, bukan urutan memasukkannya ke piring. Ada berapa pilihan?",
+   "kombinasi", "Mangga, jambu, dan bengkuang sama saja dengan bengkuang, jambu, dan mangga. Urutan tidak penting. 6C3 = 20."],
+  ["Ada 8 pelari yang masuk final lari 100 meter pada pekan olahraga desa. Panitia menyiapkan medali emas, perak, dan perunggu untuk juara 1, 2, dan 3. Berapa banyak kemungkinan susunan juaranya?",
+   "permutasi", "Juara 1 berbeda dengan juara 2 dan 3. Menukar posisi mengubah hasilnya. 8P3 = 8×7×6 = 336."],
+  ["Pak RT memilih 4 warga dari 12 warga untuk berjaga di pos ronda malam ini. Keempatnya mendapat tugas yang sama, yaitu menjaga keliling kampung. Berapa banyak kelompok ronda yang mungkin terbentuk?",
+   "kombinasi", "Tidak ada jabatan khusus. Kelompok yang anggotanya sama dianggap satu kelompok yang sama. 12C4 = 495."],
+  ["Nisa mempunyai 5 foto kegiatan sekolah. Ia ingin memasang 3 di antaranya berjajar dari kiri ke kanan pada dinding kelas. Susunan foto yang berbeda dianggap tampilan yang berbeda. Berapa banyak cara memasangnya?",
+   "permutasi", "Posisi kiri, tengah, dan kanan berbeda. Urutan foto mengubah tampilan dinding. 5P3 = 5×4×3 = 60."],
+  ["Dalam rapat OSIS hadir 7 pengurus. Sebelum rapat dimulai, setiap dua pengurus saling bersalaman tepat satu kali. Berapa banyak salaman yang terjadi?",
+   "kombinasi", "Andi bersalaman dengan Budi sama saja dengan Budi bersalaman dengan Andi. Urutan tidak penting. 7C2 = 21."],
+  ["Lima siswa berdiri berbaris satu banjar menunggu giliran membeli es teh di kantin. Siapa berdiri di depan dan siapa di belakang membuat barisan menjadi berbeda. Berapa banyak susunan barisan yang mungkin?",
+   "permutasi", "Posisi dalam antrean menentukan hasilnya. Ini permutasi dari semua benda. 5P5 = 5! = 120."],
+  ["Sebuah gerai martabak menyediakan 5 pilihan topping. Pembeli boleh memilih 2 topping berbeda untuk satu martabak. Topping cokelat dan keju sama saja dengan keju dan cokelat. Ada berapa pilihan martabak?",
+   "kombinasi", "Hasil akhirnya tetap martabak cokelat-keju, apa pun urutan memilihnya. 5C2 = 10."]
+];
+const WAKTU = 40;   // detik per soal
+const NYAWA = 3;
+const JAWAB = {
+  permutasi: ["Permutasi", "Urutan penting"],
+  kombinasi: ["Kombinasi", "Urutan tidak penting"]
+};
+/* ===== AKHIR BAGIAN YANG BOLEH DIUBAH ===== */
+
+const $ = id => document.getElementById(id);
+let order, i, lives, score, t, timer, locked, drag, sx, sy;
+
+function shuffle(a){return a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);}
+function buildBins(){
+  $('bins').innerHTML = Object.keys(JAWAB).map(k =>
+    `<div class="bin" data-k="${k}" tabindex="0" role="button"><b>${JAWAB[k][0]}</b><small>${JAWAB[k][1]}</small></div>`).join('');
+  document.querySelectorAll('.bin').forEach(b=>{
+    b.addEventListener('click',()=>answer(b.dataset.k));
+    b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();answer(b.dataset.k);}});
+  });
+}
+function hearts(){
+  $('lives').innerHTML = Array.from({length:NYAWA},(_,n)=>`<span class="${n<lives?'':'off'}"></span>`).join('');
+}
+function start(){
+  order = shuffle(SOAL); i = 0; lives = NYAWA; score = 0;
+  $('menu').hidden = true; $('game').hidden = false;
+  buildBins(); hearts(); $('score').textContent = 0; next();
+}
+function next(){
+  if(i >= order.length || lives <= 0) return end();
+  locked = false; t = WAKTU*1000;
+  $('no').textContent = `Soal ${i+1}/${order.length}`;
+  const c = $('card'); c.textContent = order[i][0];
+  c.style.transform = ''; c.classList.remove('drag'); c.style.pointerEvents = '';
+  $('fb').className = ''; $('fb').textContent = '';
+  clearInterval(timer);
+  timer = setInterval(()=>{
+    t -= 100;
+    $('fill').style.width = Math.max(0,t/(WAKTU*10)) + '%';
+    if(t <= 0) answer(null);
+  },100);
+}
+function answer(k){
+  if(locked) return; locked = true; clearInterval(timer);
+  const right = order[i][1], ok = k === right, fb = $('fb');
+  if(ok){
+    const bonus = Math.ceil(t/4000); score += 10 + bonus;
+    fb.className = 'ok'; fb.textContent = `Benar! ${order[i][2]} (+${10+bonus})`;
+  } else {
+    lives--; hearts();
+    fb.className = 'bad';
+    fb.textContent = (k===null ? 'Waktu habis. ' : 'Belum tepat. ') + `Jawabannya ${JAWAB[right][0].toLowerCase()}. ${order[i][2]}`;
+  }
+  $('score').textContent = score; i++;
+  setTimeout(next, ok ? 3500 : 5500);
+}
+function end(){
+  clearInterval(timer);
+  const win = lives > 0;
+  $('game').hidden = true; $('menu').hidden = false;
+  $('menu').innerHTML = `<p>${win ? 'Selesai! Kamu menyelesaikan semua soal.' : 'Nyawa habis.'}</p><div class="big">${score}</div><p>skor akhir</p><button id="go">Main lagi</button>`;
+  $('go').onclick = start;
+}
+
+/* seret & lepas (jalan di HP dan komputer) */
+const card = $('card');
+function binAt(x,y){const e = document.elementFromPoint(x,y); return e && e.closest('.bin');}
+card.addEventListener('pointerdown', e=>{
+  if(locked) return; drag = true; sx = e.clientX; sy = e.clientY;
+  card.classList.add('drag'); card.style.pointerEvents = 'none';
+});
+window.addEventListener('pointermove', e=>{
+  if(!drag) return;
+  card.style.transform = `translate(${e.clientX-sx}px,${e.clientY-sy}px)`;
+  document.querySelectorAll('.bin').forEach(b=>b.classList.remove('over'));
+  const b = binAt(e.clientX,e.clientY); if(b) b.classList.add('over');
+});
+window.addEventListener('pointerup', e=>{
+  if(!drag) return; drag = false;
+  document.querySelectorAll('.bin').forEach(b=>b.classList.remove('over'));
+  const b = binAt(e.clientX,e.clientY);
+  card.style.pointerEvents = '';
+  if(b) answer(b.dataset.k);
+  else { card.style.transform = ''; card.classList.remove('drag'); }
+});
+$('go').onclick = start;
+</script>
+</body>
+</html>
